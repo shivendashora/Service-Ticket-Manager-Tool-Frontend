@@ -1,29 +1,53 @@
-import { useState } from 'react';
+import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faCircleExclamation, faUserSlash } from '@fortawesome/free-solid-svg-icons';
+import { faUserSlash } from '@fortawesome/free-solid-svg-icons';
 import { ticketsApi } from '../api/client';
 import { useToast } from '../context/ToastContext';
 import { useUsers } from '../hooks/useUsers';
 import AttachmentPicker, { validateAttachments } from '../components/AttachmentPicker';
-import { Avatar, Spinner } from '../components/ui';
+import { Alert, Avatar, BackLink, Button, Field, Input, Page, PageHeader, Select, Textarea } from '../components/ui';
+import { avatarBaseClass, buttonClass, cn, panelClass, panelHeaderClass } from '../lib/styles';
 import { ticketCode } from '../utils/format';
+import type { NewAttachments, Ticket } from '../types';
+
+interface TicketForm {
+  title: string;
+  description: string;
+  estimated_time: string;
+}
+
+const Section = ({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) => (
+  <section className={panelClass()}>
+    <header className={panelHeaderClass}>
+      <div>
+        <h2>{title}</h2>
+        {hint && <p className="text-xs text-fg-3">{hint}</p>}
+      </div>
+    </header>
+    {children}
+  </section>
+);
+
+const Required = () => <span className="text-danger">*</span>;
 
 const NewTicketPage = () => {
   const navigate = useNavigate();
   const toast = useToast();
   const { users, loading: usersLoading } = useUsers();
 
-  const [values, setValues] = useState({ title: '', description: '', estimated_time: '' });
+  const [values, setValues] = useState<TicketForm>({ title: '', description: '', estimated_time: '' });
   const [assigneeId, setAssigneeId] = useState('');
-  const [attachments, setAttachments] = useState({ links: [], images: [] });
+  const [attachments, setAttachments] = useState<NewAttachments>({ links: [], images: [] });
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const set = (field) => (e) => setValues((v) => ({ ...v, [field]: e.target.value }));
+  const set =
+    (field: keyof TicketForm) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setValues((v) => ({ ...v, [field]: e.target.value }));
   const assignee = users.find((u) => String(u.id) === assigneeId);
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError('');
 
@@ -45,11 +69,11 @@ const NewTicketPage = () => {
     }
 
     setSaving(true);
-    let ticket;
+    let ticket: Ticket;
     try {
       ticket = await ticketsApi.create({ title, description, estimated_time: estimate, ...attachments });
     } catch (err) {
-      setError(err.message);
+      setError((err as Error).message);
       setSaving(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -60,54 +84,43 @@ const NewTicketPage = () => {
       try {
         await ticketsApi.assign([ticket.id], assignee.id);
       } catch (err) {
-        toast.error(`Ticket created, but assigning failed: ${err.message}`);
+        toast.error(`Ticket created, but assigning failed: ${(err as Error).message}`);
       }
     }
 
-    toast.success(
-      `Ticket ${ticketCode(ticket.id)} created${assignee ? ` and assigned to ${assignee.name}` : ''}`
-    );
+    toast.success(`Ticket ${ticketCode(ticket.id)} created${assignee ? ` and assigned to ${assignee.name}` : ''}`);
     navigate(`/tickets/${ticket.id}`, { replace: true });
   };
 
   return (
-    <div className="page">
-      <Link to="/tickets" className="back-link">
-        <FontAwesomeIcon icon={faArrowLeft} />
-        Back to tickets
-      </Link>
+    <Page>
+      <BackLink to="/tickets">Back to tickets</BackLink>
 
-      <header className="page-header">
-        <div>
-          <h1>New ticket</h1>
-          <p className="muted">Describe the issue, add any screenshots or links, and choose who should handle it.</p>
-        </div>
-      </header>
+      <PageHeader
+        title="New ticket"
+        description="Describe the issue, add any screenshots or links, and choose who should handle it."
+      />
 
-      {error && (
-        <div className="alert alert-error" role="alert">
-          <FontAwesomeIcon icon={faCircleExclamation} />
-          {error}
-        </div>
-      )}
+      {error && <Alert>{error}</Alert>}
 
-      <form className="form-layout" onSubmit={handleSubmit} noValidate>
-        <div className="stack">
-          <section className="panel">
-            <header className="panel-header">
-              <div>
-                <h2>Details</h2>
-                <p className="muted small">What is the problem?</p>
-              </div>
-            </header>
-            <div className="form-stack">
-              <div className="field">
-                <label htmlFor="t-title">
-                  Title <span className="req">*</span>
-                </label>
-                <input
+      <form
+        className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]"
+        onSubmit={handleSubmit}
+        noValidate
+      >
+        <div className="flex min-w-0 flex-col gap-5">
+          <Section title="Details" hint="What is the problem?">
+            <div className="flex flex-col gap-4">
+              <Field
+                htmlFor="t-title"
+                label={
+                  <>
+                    Title <Required />
+                  </>
+                }
+              >
+                <Input
                   id="t-title"
-                  className="input"
                   value={values.title}
                   onChange={set('title')}
                   placeholder="e.g. Customer cannot reset password"
@@ -115,51 +128,43 @@ const NewTicketPage = () => {
                   autoFocus
                   required
                 />
-              </div>
-              <div className="field">
-                <label htmlFor="t-desc">
-                  Description <span className="req">*</span>
-                </label>
-                <textarea
+              </Field>
+              <Field
+                htmlFor="t-desc"
+                label={
+                  <>
+                    Description <Required />
+                  </>
+                }
+              >
+                <Textarea
                   id="t-desc"
-                  className="input"
                   rows={8}
                   value={values.description}
                   onChange={set('description')}
                   placeholder="Steps to reproduce, what the customer expected, and what happened instead."
                   required
                 />
-              </div>
+              </Field>
             </div>
-          </section>
+          </Section>
 
-          <section className="panel">
-            <header className="panel-header">
-              <div>
-                <h2>Attachments</h2>
-                <p className="muted small">Optional screenshots and related links.</p>
-              </div>
-            </header>
+          <Section title="Attachments" hint="Optional screenshots and related links.">
             <AttachmentPicker
               links={attachments.links}
               images={attachments.images}
               onChange={setAttachments}
               onError={setError}
             />
-          </section>
+          </Section>
         </div>
 
-        <aside className="stack form-aside">
-          <section className="panel">
-            <header className="panel-header">
-              <h2>Assignment</h2>
-            </header>
-            <div className="form-stack">
-              <div className="field">
-                <label htmlFor="t-assignee">Assign to</label>
-                <select
+        <aside className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-6">
+          <Section title="Assignment">
+            <div className="flex flex-col gap-4">
+              <Field label="Assign to" htmlFor="t-assignee">
+                <Select
                   id="t-assignee"
-                  className="input"
                   value={assigneeId}
                   onChange={(e) => setAssigneeId(e.target.value)}
                   disabled={usersLoading}
@@ -170,32 +175,31 @@ const NewTicketPage = () => {
                       {u.name}
                     </option>
                   ))}
-                </select>
-              </div>
-              <div className="assignee-preview">
+                </Select>
+              </Field>
+
+              <div className="flex min-w-0 items-center gap-2.5 rounded-md border border-dashed border-line-strong bg-surface-2 px-3 py-2.5">
                 {assignee ? (
                   <>
                     <Avatar id={assignee.id} name={assignee.name} />
-                    <div className="people-text">
-                      <strong className="truncate">{assignee.name}</strong>
-                      <span className="muted small truncate">{assignee.email}</span>
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <strong className="truncate text-md font-[550]">{assignee.name}</strong>
+                      <span className="truncate text-xs text-fg-3">{assignee.email}</span>
                     </div>
                   </>
                 ) : (
                   <>
-                    <span className="avatar avatar-empty">
+                    <span className={cn(avatarBaseClass(), 'bg-surface-hover text-fg-3')}>
                       <FontAwesomeIcon icon={faUserSlash} />
                     </span>
-                    <span className="muted small">No one yet. You can assign it later too.</span>
+                    <span className="text-xs text-fg-3">No one yet. You can assign it later too.</span>
                   </>
                 )}
               </div>
 
-              <div className="field">
-                <label htmlFor="t-est">Estimated time (hours)</label>
-                <input
+              <Field label="Estimated time (hours)" htmlFor="t-est">
+                <Input
                   id="t-est"
-                  className="input"
                   type="number"
                   inputMode="numeric"
                   min="0"
@@ -204,22 +208,22 @@ const NewTicketPage = () => {
                   onChange={set('estimated_time')}
                   placeholder="e.g. 4"
                 />
-              </div>
+              </Field>
             </div>
-          </section>
+          </Section>
 
-          <div className="form-actions">
-            <Link to="/tickets" className="btn btn-ghost">
+          {/* Sticks to the bottom of the screen on phones so the submit button is always reachable */}
+          <div className="flex justify-end gap-2 max-sm:sticky max-sm:bottom-0 max-sm:z-5 max-sm:-mx-4 max-sm:border-t max-sm:border-line max-sm:bg-surface max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(12px+env(safe-area-inset-bottom))]">
+            <Link to="/tickets" className={buttonClass({ variant: 'ghost' })}>
               Cancel
             </Link>
-            <button type="submit" className="btn btn-primary" disabled={saving}>
-              {saving && <Spinner size="sm" />}
+            <Button type="submit" variant="primary" className="flex-1" loading={saving}>
               Create ticket
-            </button>
+            </Button>
           </div>
         </aside>
       </form>
-    </div>
+    </Page>
   );
 };
 

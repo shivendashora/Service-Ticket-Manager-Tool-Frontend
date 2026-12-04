@@ -1,4 +1,3 @@
-/* global process */
 import { rewrite } from '@vercel/functions/middleware';
 
 // Vercel Routing Middleware: runs before every /api request on Vercel.
@@ -9,13 +8,13 @@ import { rewrite } from '@vercel/functions/middleware';
 // talks to this domain, the backend's httpOnly login cookie stays first-party.
 //
 // Set BACKEND_URL in Vercel -> Project Settings -> Environment Variables.
-// Locally, vite.config.js reads the same BACKEND_URL from .env for its dev proxy.
+// Locally, vite.config.ts reads the same BACKEND_URL from .env for its dev proxy.
 
 export const config = {
   matcher: '/api/:path*',
 };
 
-export default function middleware(request) {
+export default function middleware(request: Request): Response {
   const backendUrl = process.env.BACKEND_URL;
 
   if (!backendUrl) {

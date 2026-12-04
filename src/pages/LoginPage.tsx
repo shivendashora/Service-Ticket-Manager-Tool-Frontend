@@ -1,18 +1,12 @@
-import { useEffect, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Navigate, useLocation, useNavigate, type Location } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faCircleExclamation,
-  faEye,
-  faEyeSlash,
-  faHeadset,
-  faListCheck,
-  faPaperclip,
-  faUserShield,
-} from '@fortawesome/free-solid-svg-icons';
+import { faEye, faEyeSlash, faListCheck, faPaperclip, faUserShield } from '@fortawesome/free-solid-svg-icons';
 import { authApi } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { FullPageSpinner, Spinner } from '../components/ui';
+import { BrandMark } from '../components/AppLayout';
+import { Alert, Button, Field, FullPageSpinner, IconButton, Input } from '../components/ui';
+import { buttonClass } from '../lib/styles';
 
 const GoogleIcon = () => (
   <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
@@ -25,17 +19,26 @@ const GoogleIcon = () => (
 
 const FEATURES = [
   { icon: faListCheck, title: 'Track every request', text: 'Move tickets from open to closed with a clear status trail.' },
-  { icon: faUserShield, title: 'Role-based access', text: 'Admins manage the queue, agents focus on what is assigned to them.' },
+  { icon: faUserShield, title: 'Share the work', text: 'Anyone can assign a ticket to anybody; see what is assigned to you and by you.' },
   { icon: faPaperclip, title: 'Rich context', text: 'Attach screenshots and links so nothing gets lost.' },
 ];
+
+type Mode = 'login' | 'signup';
+
+interface LoginForm {
+  name: string;
+  email: string;
+  password: string;
+}
 
 const LoginPage = () => {
   const { user, loading, login, register, sessionExpired, clearSessionExpired } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const from = (location.state as { from?: Location } | null)?.from?.pathname || '/';
 
-  const [mode, setMode] = useState('login');
-  const [form, setForm] = useState({ name: '', email: '', password: '' });
+  const [mode, setMode] = useState<Mode>('login');
+  const [form, setForm] = useState<LoginForm>({ name: '', email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -45,18 +48,19 @@ const LoginPage = () => {
   }, [sessionExpired]);
 
   if (loading) return <FullPageSpinner />;
-  if (user) return <Navigate to={location.state?.from?.pathname || '/'} replace />;
+  if (user) return <Navigate to={from} replace />;
 
   const isSignup = mode === 'signup';
 
-  const switchMode = (next) => {
+  const switchMode = (next: Mode) => {
     setMode(next);
     setError('');
   };
 
-  const handleChange = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) =>
+    setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError('');
 
@@ -73,133 +77,126 @@ const LoginPage = () => {
         await login(form.email.trim(), form.password);
       }
       clearSessionExpired();
-      navigate(location.state?.from?.pathname || '/', { replace: true });
+      navigate(from, { replace: true });
     } catch (err) {
-      setError(err.message);
+      setError((err as Error).message);
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="auth-page">
-      <section className="auth-hero">
-        <div className="brand brand-light">
-          <span className="brand-mark">
-            <FontAwesomeIcon icon={faHeadset} />
-          </span>
-          <span className="brand-name">SupportDesk</span>
+    <div className="grid min-h-screen grid-cols-1 md:grid-cols-2">
+      <section className="relative hidden flex-col justify-between overflow-hidden bg-auth-hero px-12 py-9 text-white md:flex">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-auth-grid" />
+
+        <div className="relative flex items-center gap-2.5">
+          <BrandMark light />
+          <span className="text-[16px] font-bold tracking-[-0.02em]">SupportDesk</span>
         </div>
 
-        <div className="auth-hero-copy">
-          <h1>Customer support, organised.</h1>
-          <p>One place for your team to triage, assign and resolve every customer ticket.</p>
-          <ul className="auth-features">
+        <div className="relative max-w-[460px]">
+          <h1 className="text-5xl font-bold leading-[1.1] tracking-[-0.03em]">Customer support, organised.</h1>
+          <p className="mt-4 text-[16px] leading-[1.6] text-white/75">
+            One place for your team to triage, assign and resolve every customer ticket.
+          </p>
+          <ul className="mt-9 flex flex-col gap-5">
             {FEATURES.map((f) => (
-              <li key={f.title}>
-                <span className="auth-feature-icon">
+              <li key={f.title} className="flex gap-3.5">
+                <span className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-white/15 bg-white/10">
                   <FontAwesomeIcon icon={f.icon} />
                 </span>
-                <div>
+                <div className="flex flex-col gap-0.5">
                   <strong>{f.title}</strong>
-                  <span>{f.text}</span>
+                  <span className="text-md text-white/68">{f.text}</span>
                 </div>
               </li>
             ))}
           </ul>
         </div>
 
-        <p className="auth-hero-foot">© {new Date().getFullYear()} SupportDesk</p>
+        <p className="relative text-[12.5px] text-white/50">© {new Date().getFullYear()} SupportDesk</p>
       </section>
 
-      <section className="auth-panel">
-        <div className="auth-card">
-          <h2>{isSignup ? 'Create your account' : 'Welcome back'}</h2>
-          <p className="muted">
+      <section className="grid place-items-center bg-surface px-6 py-10">
+        <div className="flex w-full max-w-[380px] flex-col">
+          <h2 className="text-3xl font-[650] tracking-[-0.02em]">{isSignup ? 'Create your account' : 'Welcome back'}</h2>
+          <p className="mt-1.5 mb-7 text-fg-3">
             {isSignup ? 'Get started in less than a minute.' : 'Sign in to continue to your workspace.'}
           </p>
 
-          <a className="btn btn-outline btn-block btn-lg" href={authApi.googleLoginUrl}>
+          <a className={buttonClass({ size: 'lg', block: true })} href={authApi.googleLoginUrl}>
             <GoogleIcon />
             Continue with Google
           </a>
 
-          <div className="divider">
+          <div className="my-[22px] flex items-center gap-3 text-xs text-fg-3 before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
             <span>or with email</span>
           </div>
 
-          {error && (
-            <div className="alert alert-error">
-              <FontAwesomeIcon icon={faCircleExclamation} />
-              {error}
-            </div>
-          )}
+          {error && <Alert className="mb-4">{error}</Alert>}
 
-          <form onSubmit={handleSubmit} className="form-stack">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             {isSignup && (
-              <div className="field">
-                <label htmlFor="name">Full name</label>
-                <input
+              <Field label="Full name" htmlFor="name">
+                <Input
                   id="name"
                   name="name"
-                  className="input"
                   value={form.name}
                   onChange={handleChange}
                   placeholder="Jane Cooper"
                   autoComplete="name"
                   required
                 />
-              </div>
+              </Field>
             )}
 
-            <div className="field">
-              <label htmlFor="email">Email</label>
-              <input
+            <Field label="Email" htmlFor="email">
+              <Input
                 id="email"
                 name="email"
                 type="email"
-                className="input"
                 value={form.email}
                 onChange={handleChange}
                 placeholder="you@company.com"
                 autoComplete="email"
                 required
               />
-            </div>
+            </Field>
 
-            <div className="field">
-              <label htmlFor="password">Password</label>
-              <div className="input-affix">
-                <input
+            <Field label="Password" htmlFor="password">
+              <div className="relative">
+                <Input
                   id="password"
                   name="password"
                   type={showPassword ? 'text' : 'password'}
-                  className="input"
+                  className="pr-[42px]"
                   value={form.password}
                   onChange={handleChange}
                   placeholder={isSignup ? 'At least 6 characters' : '••••••••'}
                   autoComplete={isSignup ? 'new-password' : 'current-password'}
                   required
                 />
-                <button
-                  type="button"
-                  className="icon-btn"
+                <IconButton
+                  icon={showPassword ? faEyeSlash : faEye}
+                  className="absolute top-[3px] right-[3px] max-sm:top-[5px]"
                   onClick={() => setShowPassword((s) => !s)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  <FontAwesomeIcon icon={showPassword ? faEyeSlash : faEye} />
-                </button>
+                />
               </div>
-            </div>
+            </Field>
 
-            <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={submitting}>
-              {submitting && <Spinner size="sm" />}
+            <Button type="submit" variant="primary" size="lg" block loading={submitting}>
               {isSignup ? 'Create account' : 'Sign in'}
-            </button>
+            </Button>
           </form>
 
-          <p className="auth-switch">
+          <p className="mt-6 text-center text-md text-fg-3">
             {isSignup ? 'Already have an account?' : "Don't have an account?"}{' '}
-            <button className="link-btn" onClick={() => switchMode(isSignup ? 'login' : 'signup')}>
+            <button
+              type="button"
+              className="font-semibold text-primary-ink hover:underline"
+              onClick={() => switchMode(isSignup ? 'login' : 'signup')}
+            >
               {isSignup ? 'Sign in' : 'Create one'}
             </button>
           </p>

@@ -1,19 +1,33 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCircleCheck, faCircleExclamation, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { cn, iconButtonClass } from '../lib/styles';
 
-const ToastContext = createContext(null);
+type ToastType = 'success' | 'error';
 
-export const ToastProvider = ({ children }) => {
-  const [toasts, setToasts] = useState([]);
+interface ToastItem {
+  id: number;
+  type: ToastType;
+  message: string;
+}
+
+interface ToastApi {
+  success: (message: string) => void;
+  error: (message: string) => void;
+}
+
+const ToastContext = createContext<ToastApi | null>(null);
+
+export const ToastProvider = ({ children }: { children: ReactNode }) => {
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(0);
 
-  const dismiss = useCallback((id) => {
+  const dismiss = useCallback((id: number) => {
     setToasts((list) => list.filter((t) => t.id !== id));
   }, []);
 
   const push = useCallback(
-    (type, message) => {
+    (type: ToastType, message: string) => {
       const id = ++nextId.current;
       setToasts((list) => [...list, { id, type, message }]);
       setTimeout(() => dismiss(id), type === 'error' ? 6000 : 3500);
@@ -21,7 +35,7 @@ export const ToastProvider = ({ children }) => {
     [dismiss]
   );
 
-  const toast = useMemo(
+  const toast = useMemo<ToastApi>(
     () => ({
       success: (message) => push('success', message),
       error: (message) => push('error', message),
@@ -32,12 +46,22 @@ export const ToastProvider = ({ children }) => {
   return (
     <ToastContext.Provider value={toast}>
       {children}
-      <div className="toast-stack" role="status" aria-live="polite">
+      <div
+        className="fixed right-6 bottom-6 z-120 flex max-w-[min(400px,calc(100vw-32px))] flex-col gap-2.5 max-sm:inset-x-3 max-sm:bottom-3 max-sm:max-w-none"
+        role="status"
+        aria-live="polite"
+      >
         {toasts.map((t) => (
-          <div key={t.id} className={`toast toast-${t.type}`}>
-            <FontAwesomeIcon icon={t.type === 'error' ? faCircleExclamation : faCircleCheck} />
-            <span>{t.message}</span>
-            <button className="icon-btn" onClick={() => dismiss(t.id)} aria-label="Dismiss">
+          <div
+            key={t.id}
+            className="flex animate-toast-in items-center gap-2.5 rounded-md border border-line bg-surface py-3 pr-2 pl-3.5 text-md font-medium shadow-lg"
+          >
+            <FontAwesomeIcon
+              icon={t.type === 'error' ? faCircleExclamation : faCircleCheck}
+              className={cn(t.type === 'error' ? 'text-danger' : 'text-green')}
+            />
+            <span className="flex-1 [overflow-wrap:anywhere]">{t.message}</span>
+            <button className={iconButtonClass()} onClick={() => dismiss(t.id)} aria-label="Dismiss">
               <FontAwesomeIcon icon={faXmark} />
             </button>
           </div>
@@ -48,4 +72,8 @@ export const ToastProvider = ({ children }) => {
 };
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const useToast = () => useContext(ToastContext);
+export const useToast = () => {
+  const context = useContext(ToastContext);
+  if (!context) throw new Error('useToast must be used inside <ToastProvider>');
+  return context;
+};
